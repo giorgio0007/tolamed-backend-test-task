@@ -1,5 +1,9 @@
 import { Queue, Worker } from 'bullmq';
 
+import {
+  getExpiredAccruals,
+  spendBonus,
+} from './services/bonus.service';
 import { redis } from './redis';
 
 const queueConnection = redis.duplicate();
@@ -19,7 +23,24 @@ export function startExpireAccrualsWorker(): Worker {
     'bonusQueue',
     async (job) => {
       if (job.name === 'expireAccruals') {
-        console.log(`[worker] expireAccruals started, jobId=${job.id}`);
+        const expired = await getExpiredAccruals();
+        let created = 0;
+        let skipped = 0;
+
+        for (const accrual of expired) {
+          const requestId = `expire:${accrual.id}`;
+          const result = await spendBonus(accrual.user_id, accrual.amount, requestId);
+          if (result.duplicated) {
+            skipped++;
+          } else {
+            created++;
+          }
+        }
+
+        console.log(
+          `[worker] expireAccruals done: ${created} created, ${skipped} skipped (already existed), jobId=${job.id}`,
+        );
+        return { expiredCount: expired.length, created, skipped };
       }
     },
     {

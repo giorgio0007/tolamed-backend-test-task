@@ -59,9 +59,15 @@ export async function enqueueExpireAccrualsJob(
   next: NextFunction,
 ): Promise<void> {
   try {
-    await bonusQueue.add('expireAccruals', {
-      createdAt: new Date().toISOString(),
-    });
+    await bonusQueue.add(
+      'expireAccruals',
+      { createdAt: new Date().toISOString() },
+      {
+        jobId: 'expire-accruals',
+        attempts: 3,
+        backoff: { type: 'exponential' as const, delay: 1000 },
+      },
+    );
 
     res.json({ queued: true });
   } catch (error) {

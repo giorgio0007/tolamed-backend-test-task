@@ -46,6 +46,30 @@ export async function getUserBalance(
   return accrualSum - spendSum;
 }
 
+/**
+ * Находит все accrual, у которых истёк срок действия (expires_at < NOW).
+ * Используется worker'ом для обработки просроченных начислений.
+ */
+export async function getExpiredAccruals(): Promise<
+  Array<{ id: string; user_id: string; amount: number }>
+> {
+  const now = new Date();
+
+  const accruals = await BonusTransaction.findAll({
+    where: {
+      type: 'accrual',
+      expires_at: { [Op.lt]: now },
+    },
+    attributes: ['id', 'user_id', 'amount'],
+  });
+
+  return accruals.map((a) => ({
+    id: a.id,
+    user_id: a.user_id,
+    amount: a.amount,
+  }));
+}
+
 export type SpendBonusResult = {
   duplicated: boolean;
 };
